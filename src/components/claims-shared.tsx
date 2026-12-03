@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useAccount } from "wagmi";
 import Jazzicon from "./Jazzicon";
 import ShareClaim from "./ShareClaim";  // patch_fe_verisnap_share
+import EvidenceMap from "./EvidenceMap";  // patch_fe_evidence_map
 import VSBar from "./VSBar";
 import StakeControl from "./StakeControl";
 import ClaimPickerModal from "./article/ClaimPickerModal";
@@ -222,6 +223,7 @@ export function ExpandedClaimDetail({
   const [showDupes, setShowDupes] = useState(false);
   const [dupeMembers, setDupeMembers] = useState<any[]>([]);
   const [linksMode, setLinksMode] = useState<"none" | "incoming" | "outgoing">("none");
+  const [showMap, setShowMap] = useState(false);  // patch_fe_evidence_map
   const [outgoingEdges, setOutgoingEdges] = useState<Edge[]>([]);
   const [stakingLinkId, setStakingLinkId] = useState<number | null>(null);
   const { isConnected, address } = useAccount();
@@ -388,6 +390,15 @@ export function ExpandedClaimDetail({
           style={{ fontSize: 12, fontWeight: 500, color: linksMode === "outgoing" ? S.text : S.textMuted, cursor: "pointer", textDecoration: linksMode === "outgoing" ? "underline" : "none" }}
           onClick={() => setLinksMode(linksMode === "outgoing" ? "none" : "outgoing")}
         >Outgoing Links</span>
+        {/* patch_fe_evidence_map: the claims behind this claim's score, drawn as a map (a link has no evidence of its own) */}
+        {!c.is_link && (
+          <span
+            data-testid="evidence-map-toggle"
+            title="See the evidence behind this claim's score as a map"
+            style={{ fontSize: 12, fontWeight: 500, color: showMap ? S.text : S.textMuted, cursor: "pointer", textDecoration: showMap ? "underline" : "none" }}
+            onClick={() => setShowMap(!showMap)}
+          >Evidence map</span>
+        )}
         <span
           style={{ fontSize: 12, fontWeight: 500, color: showQueue ? S.text : S.textMuted, cursor: "pointer", textDecoration: showQueue ? "underline" : "none" }}
           onClick={() => setShowQueue(!showQueue)}
@@ -413,6 +424,8 @@ export function ExpandedClaimDetail({
           style={{ fontSize: 12, fontWeight: 500, color: S.textMuted }}
         >Report</a>
       </div>
+
+      {showMap && !c.is_link && <EvidenceMap postId={c.post_id} onGoTo={onGoTo} />}{/* patch_fe_evidence_map */}
 
       {/* Queue view */}
       {showQueue && <QueueView postId={c.post_id} connectedAddress={address} />}
