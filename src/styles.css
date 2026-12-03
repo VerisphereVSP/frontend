@@ -580,3 +580,10 @@ input, select, textarea { max-width: 100%; box-sizing: border-box; }
   opacity: 0.5;
   cursor: not-allowed !important;
 }
+
+/* patch_fe_evidence_map: the map is a drawing on a wide screen and an indented list on a narrow one */
+.evmap-list { display: none; }
+@media (max-width: 640px) {
+  .evmap-graph, .evmap-graph-only { display: none; }
+  .evmap-list { display: block; }
+}
