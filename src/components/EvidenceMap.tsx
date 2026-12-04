@@ -27,6 +27,11 @@ export const MAX_DEPTH = 6;
 const fmt = (n: number) => (Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(2));
 export const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
 const scoreColor = (n: MapNode) => (!n.is_active || n.vs === 0 ? C.gray : n.vs > 0 ? C.green : C.red);
+/** patch_fe_evmap_style: an evidence claim's box is outlined by its own score — greenish when positive, reddish
+ *  when negative, a darker grey when it has none — so each box stands apart from its neighbours. */
+export const nodeBorder = (n: MapNode) => (!n.is_active || n.vs === 0 ? "#a0aec0" : n.vs > 0 ? "#6dbb8a" : "#e28b8b");
+/** patch_fe_evmap_style: connector widths, thin enough not to compete with the claims. */
+export const LINE_MIN = 1.25, LINE_MAX = 4;
 const scoreLabel = (n: MapNode) => (n.is_active ? `${n.vs > 0 ? "+" : ""}${n.vs.toFixed(1)}%` : "no score");
 /** The side of the target this link adds to; a link with no effect now falls back to its kind. */
 export const edgeColor = (e: MapEdge) =>
@@ -74,7 +79,7 @@ export function layoutMap(data: MapData): Layout {
   const paths = drawn.filter(forward).map((e) => {
     const a = pos[e.from], b = pos[e.to];
     const c = e.contribution;
-    const width = c == null || c === 0 || maxAbs === 0 ? 1.5 : 1.5 + 6.5 * (Math.abs(c) / maxAbs);
+    const width = c == null || c === 0 || maxAbs === 0 ? LINE_MIN : LINE_MIN + (LINE_MAX - LINE_MIN) * (Math.abs(c) / maxAbs);
     // evidence sits to the right of the claim it feeds: the line runs leftwards, into that claim
     const x1 = a.x, y1 = a.y + NODE_H / 2, x2 = b.x + NODE_W + 7, y2 = b.y + NODE_H / 2;
     const mx = (x1 + x2) / 2;
@@ -169,7 +174,7 @@ export default function EvidenceMap({ postId, onGoTo }: { postId: number; onGoTo
         title={isRoot ? n.text : `${n.text}\n\nOpen claim #${n.post_id}`}
         style={{
           position: "absolute", left: p.x, top: p.y, width: NODE_W, height: NODE_H, boxSizing: "border-box",
-          background: C.bg, border: `${isRoot ? 2 : 1}px solid ${isRoot ? C.blue : C.border}`, borderRadius: 6,
+          background: C.bg, border: `${isRoot ? 2 : 1.5}px solid ${isRoot ? C.blue : nodeBorder(n)}`, borderRadius: 6,
           padding: "6px 8px", cursor: isRoot ? "default" : "pointer", overflow: "hidden",
         }}
       >
