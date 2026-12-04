@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import EvidenceMap, { layoutMap, scoreParts, edgeColor, signed, NODE_W, GAP_X, type MapData } from "../components/EvidenceMap";
+import EvidenceMap, { layoutMap, scoreParts, edgeColor, signed, nodeBorder, LINE_MIN, LINE_MAX, NODE_W, GAP_X, type MapData } from "../components/EvidenceMap";
 
 const node = (post_id: number, level: number, vs: number, support: number, challenge: number, more = false) =>
   ({ post_id, text: `Claim ${post_id} text.`, vs, support, challenge, total: support + challenge, is_active: support + challenge >= 1, level, more });
@@ -61,6 +61,22 @@ describe("evidence map (patch_fe_evidence_map)", () => {
     expect(edgeColor(edge(1, 2, 1, true, null))).toBe("#dc2626");
     expect(signed(1.5)).toBe("+1.50");
     expect(signed(-0.75)).toBe("−0.75");
+  });
+
+  it("outlines an evidence claim by its own score and keeps the connectors thin (patch_fe_evmap_style)", async () => {
+    expect(nodeBorder(node(2, 1, 100, 5, 0))).toBe("#6dbb8a");      // positive: greenish
+    expect(nodeBorder(node(3, 1, -100, 0, 4))).toBe("#e28b8b");     // negative: reddish
+    expect(nodeBorder(node(5, 1, 0, 0.2, 0.1))).toBe("#a0aec0");    // no score: a darker grey than the panel's lines
+    const widths = layoutMap({ ...MAP, edges: [...MAP.edges, edge(15, 3, 1, true, 0)] }).paths.map((p) => p.width);
+    expect(Math.max(...widths)).toBe(LINE_MAX);
+    expect(Math.min(...widths)).toBe(LINE_MIN);
+    expect(LINE_MAX).toBeLessThanOrEqual(4);
+    render(<EvidenceMap postId={1} />);
+    await waitFor(() => screen.getByTestId("evmap"));
+    expect(screen.getByTestId("evmap-node-2").style.border).toContain("1.5px solid");
+    expect(screen.getByTestId("evmap-node-2").style.borderColor).toBe("rgb(109, 187, 138)");
+    expect(screen.getByTestId("evmap-node-3").style.borderColor).toBe("rgb(226, 139, 139)");
+    expect(screen.getByTestId("evmap-node-1").style.border).toContain("2px solid");   // the claim itself keeps its blue outline
   });
 
   it("adds up what the score is made of", () => {
