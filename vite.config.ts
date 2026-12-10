@@ -21,14 +21,16 @@ export default defineConfig({
     dedupe: ["react", "react-dom", "wagmi", "@wagmi/core", "viem", "@tanstack/react-query"],
   },
 
+  // patch_fe_static_dev: the dev server is for a developer's own machine. It listens on
+  // loopback only and answers to no public host name; the test site is a static build
+  // (Dockerfile). Never put this server behind a public address.
   server: {
-    host: "0.0.0.0",
+    host: "127.0.0.1",
     port: 5173,
-    allowedHosts: ["test.verisphere.co"],
 
     proxy: {
       "/api": {
-        target: "http://app:8070",
+        target: process.env.VITE_DEV_API_TARGET || "http://localhost:8070",
         changeOrigin: true,
         secure: false,
         ws: true,
