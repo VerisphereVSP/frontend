@@ -1,8 +1,8 @@
 // frontend/src/components/AvaxTradePanel.tsx — patch_fe_pool_avax
 // Buy VSP with AVAX / sell VSP for AVAX in ONE router transaction (AVAX→USDC→VSP through the venue's WAVAX/USDC pair,
 // then our pool). Quotes and calldata come from the app (/api/pool/quote, /api/pool/build — patch_pool_trade); the
-// calldata is DECODED and checked here before the wallet signs it (router, function, path, recipient, minimum out), so a
-// bad backend can only produce a transaction we refuse to send. Buying needs no approval (native AVAX in); selling needs a
+// calldata is DECODED and checked here before the wallet signs it (router, function, path, recipient, and the minimum
+// out and deadline against the quote on screen), so a bad backend can only produce a transaction we refuse to send. Buying needs no approval (native AVAX in); selling needs a
 // one-time standing approval of VSP to the router (10,000 VSP, like the stake permits), then one transaction.
 // Rendered inside PoolTradeModal's shell when "Pay with AVAX" / "Receive AVAX" is selected; the USDC path is unchanged.
 import { useEffect, useMemo, useState } from "react";
@@ -30,7 +30,7 @@ const ROUTER_ABI = [swapIn("ETH"), swapOut("ETH"), swapIn("AVAX"), swapOut("AVAX
 export type PoolRoutes = {
   configured: boolean; router: string; native: "ETH" | "AVAX";
   tokens: { wavax: string; usdc: string; vsp: string };
-  routes: { AVAX: boolean; USDC: boolean }; defaultSlippageBps: number; maxSlippageBps: number;
+  routes: { AVAX: boolean; USDC: boolean }; defaultSlippageBps: number; maxSlippageBps: number; defaultDeadlineS?: number;
 };
 type Quote = {
   amountIn: string; amountInHuman: number; symbolIn: string; symbolOut: string; amountOut: string; amountOutHuman: number;
@@ -48,8 +48,28 @@ export async function fetchPoolRoutes(): Promise<PoolRoutes | null> {
   } catch { return null; }
 }
 
-/** Refuse anything that is not exactly the trade the user asked for. Exported for tests. */
-export function verifyBuilt(b: Built, routes: PoolRoutes, side: "buy" | "sell", amountInWei: bigint, recipient: string): string | null {
+// The same two bounds the extension's verifyPoolBuild applies.
+export const PRICE_DRIFT_BPS = 200;   // the signed minimum may be at most 2 % below the minimum on screen
+const DEFAULT_DEADLINE_S = 600;
+
+/** The signed minimum out and deadline, held to the quote the user was shown (reported by Rachman Syarifudin,
+ *  2026-12-15: both were only compared with the build response itself, so a build with a minimum of 1 wei and a
+ *  deadline years away passed whatever the screen said). */
+function boundToQuote(minOut: bigint, deadline: bigint, shownMinOut: string, routes: PoolRoutes, nowS: number): string | null {
+  let shown: bigint;
+  try { shown = BigInt(shownMinOut); } catch { return "the quote on screen has no minimum"; }
+  if (shown <= 0n) return "the quote on screen has no minimum";
+  if (minOut < (shown * BigInt(10_000 - PRICE_DRIFT_BPS)) / 10_000n) {
+    return "the minimum you would receive is below the one shown (the price moved more than 2 %) — change the amount to get a new quote";
+  }
+  const latest = BigInt(nowS + Math.max(routes.defaultDeadlineS ?? DEFAULT_DEADLINE_S, 60) * 3 + 60);
+  if (deadline < BigInt(nowS + 30) || deadline > latest) return "deadline is out of range";
+  return null;
+}
+
+/** Refuse anything that is not exactly the trade the user asked for, at the price they were shown. Exported for tests. */
+export function verifyBuilt(b: Built, routes: PoolRoutes, side: "buy" | "sell", amountInWei: bigint, recipient: string,
+  shownMinOut: string, nowS: number = Math.floor(Date.now() / 1000)): string | null {
   const eq = (a: string, c: string) => a.toLowerCase() === c.toLowerCase();
   if (!eq(b.to, routes.router)) return "destination is not the configured router";
   let fn: string; let args: readonly unknown[];
@@ -59,22 +79,23 @@ export function verifyBuilt(b: Built, routes: PoolRoutes, side: "buy" | "sell", 
   const want = side === "buy" ? [t.wavax, t.usdc, t.vsp] : [t.vsp, t.usdc, t.wavax];
   if (side === "buy") {
     if (fn !== `swapExact${routes.native}ForTokens`) return `unexpected function ${fn}`;
-    const [minOut, p, to] = args as [bigint, readonly string[], string, bigint];
+    const [minOut, p, to, deadline] = args as [bigint, readonly string[], string, bigint];
     if (BigInt(b.value) !== amountInWei) return "attached AVAX differs from the amount entered";
     if (p.length !== 3 || !p.every((a, i) => eq(a, want[i]))) return "swap path is not AVAX → USDC → VSP";
     if (!eq(to, recipient)) return "recipient is not your wallet";
     if (minOut !== BigInt(b.minOut) || minOut <= 0n) return "minimum output mismatch";
+    return boundToQuote(minOut, deadline, shownMinOut, routes, nowS);
   } else {
     if (fn !== `swapExactTokensFor${routes.native}`) return `unexpected function ${fn}`;
-    const [amountIn, minOut, p, to] = args as [bigint, bigint, readonly string[], string, bigint];
+    const [amountIn, minOut, p, to, deadline] = args as [bigint, bigint, readonly string[], string, bigint];
     if (BigInt(b.value) !== 0n) return "a sell must not attach AVAX";
     if (amountIn !== amountInWei) return "amount in differs from the amount entered";
     if (p.length !== 3 || !p.every((a, i) => eq(a, want[i]))) return "swap path is not VSP → USDC → AVAX";
     if (!eq(to, recipient)) return "recipient is not your wallet";
     if (minOut !== BigInt(b.minOut) || minOut <= 0n) return "minimum output mismatch";
     if (!b.approve || !eq(b.approve.token, t.vsp) || !eq(b.approve.spender, routes.router)) return "approval target is not VSP → router";
+    return boundToQuote(minOut, deadline, shownMinOut, routes, nowS);
   }
-  return null;
 }
 
 export default function AvaxTradePanel({ side, routes, onSwapped, onClose }: {
@@ -138,7 +159,7 @@ export default function AvaxTradePanel({ side, routes, onSwapped, onClose }: {
         body: JSON.stringify({ side, pay_with: "AVAX", amount: numeric, recipient: address, slippage_bps: routes.defaultSlippageBps }) });
       const b = (await r.json()) as Built & { detail?: string };
       if (!r.ok) throw new Error(b.detail || `build failed (${r.status})`);
-      const why = verifyBuilt(b, routes, side, amountInWei, address);
+      const why = verifyBuilt(b, routes, side, amountInWei, address, quote.minOut);
       if (why) throw new Error(`Refusing to sign: ${why}`);
       if (b.approve) {
         const spender = b.approve.spender as `0x${string}`; const token = b.approve.token as `0x${string}`;
