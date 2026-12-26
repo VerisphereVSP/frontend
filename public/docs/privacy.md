@@ -1,8 +1,8 @@
 # Privacy Policy
 
 **Verisphere Corp.**, a Delaware corporation ("Company," "we," "us")
-**Version:** 1.0
-**Effective Date:** October 12, 2026
+**Version:** 1.1
+**Effective Date:** December 25, 2026
 **Contact:** info@verisphere.co
 
 <!-- patch_fe_legal_docs -->
@@ -20,6 +20,8 @@ Verisphere is an interface to a set of open-source smart contracts on the Avalan
 **Your signed actions.** To stake, create a claim or link evidence through the relay, your wallet signs a message describing the action. We receive that signature and the action, submit it to the blockchain, and keep a log of the submission (your address, the action, the transaction hash, the quoted and charged fee, and its outcome) so that we can show you progress, resolve problems, and account for fees. This log mirrors what becomes public on the blockchain.
 
 **Claim text.** The text of a claim you create is stored permanently on the blockchain and is public. Before the relay submits it, the text is checked against our content policy by an automated system that includes a third-party large-language-model provider (currently Anthropic); the text is sent to that provider for the check and is not used by us for anything else. Content you post is public by design — do not include personal information about yourself or others.
+
+**Page text (browser extension).** On Wikipedia article pages, unless you switch the extension off in its popup, it sends our servers the article's title and address, a list of its key phrases, and its sentences as they scroll into view, so that we can tell it which of them match claims on Verisphere. On any other site it sends nothing until you ask it to check a passage; it then sends that passage together with the page's title, address, key phrases and the surrounding paragraph. Sentences that may match are also sent to a third-party provider (currently OpenAI) to be compared by meaning. When you create a claim, the text you are drafting, and the title and surrounding paragraph of the page it came from, are sent to third-party providers (currently Anthropic and OpenAI) to make the claim self-contained and to check whether a similar claim exists. None of this is sent with your wallet address, and we do not use it for anything else.
 
 **Network and device data.** Like every web service, our servers receive your IP address, browser type and the pages you request, and keep standard server logs for operations and security. We also use your IP address (in memory, briefly) to rate-limit requests and the relay. We do not use cookies and we do not run analytics or advertising trackers. The Service stores a few preferences in your browser's local storage (for example, which notifications you have already read); these never leave your browser.
 
@@ -39,12 +41,12 @@ Using the Service necessarily involves other parties, each with its own privacy 
 - **Your wallet** (MetaMask or another) and, on mobile, the **WalletConnect** relay that connects your wallet to the Service.
 - **The Avalanche network and its public RPC nodes**, which the Service and your wallet contact to read and submit transactions. Transaction data is public and permanent.
 - **Block explorers and decentralized exchanges** you may open from links in the Service.
-- **Our moderation provider** (Section 2), which receives claim text only.
+- **Our AI providers** (Section 2): Anthropic, which receives claim text and drafts, and OpenAI, which receives claim text and page sentences for comparison. Neither receives your wallet address or IP address from us.
 - **Our hosting provider**, which processes traffic to our servers.
 
 ## 5. Retention
 
-Blockchain data is permanent and outside our control. Our relay and fee logs are kept for as long as we need them to operate the Service and meet our accounting and legal obligations. Server logs are kept for a limited period for security and troubleshooting and then discarded. Moderation checks are not retained beyond the request.
+Blockchain data is permanent and outside our control. Our relay and fee logs are kept for as long as we need them to operate the Service and meet our accounting and legal obligations. Server logs are kept for a limited period for security and troubleshooting and then discarded. Moderation checks, page text sent by the extension and claim drafts are not stored in our database; a draft's result may be held in memory for up to an hour to avoid repeating the work. We do not control how long our providers keep what they receive; their own terms apply.
 
 ## 6. Your choices and rights
 
